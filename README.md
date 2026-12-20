@@ -121,6 +121,7 @@ Register an account (Lawyer or Client) and start adding cases.
 NyayaTrack_Final/
 ├── package.json            # root scripts (install:all, dev)
 ├── setup.sh / start.bat    # one-shot setup + launch helpers
+├── screenshots/            # UI screenshots (dashboard, cases, case-detail, calendar)
 ├── backend/
 │   ├── server.js           # Express app entry (env checks, CORS, routes, error handler)
 │   ├── .env.example        # copy to .env (or run `npm run init-env`)
@@ -184,6 +185,48 @@ All `/api/cases`, `/api/hearings`, `/api/users` and `/api/auth/me` routes need `
 **Backend:** Node.js, Express, MongoDB, Mongoose, JWT, bcryptjs, express-validator  
 **Frontend:** React 18, React Router v6, Recharts, Axios, React Toastify  
 **Fonts:** Cormorant Garamond (headings) + DM Sans (body)
+
+---
+
+## 📸 Screenshots
+
+| Dashboard | Cases List |
+|---|---|
+| ![Dashboard](./screenshots/dashboard.png) | ![Cases](./screenshots/cases.png) |
+
+| Case Detail & Hearings | Calendar |
+|---|---|
+| ![Case Detail](./screenshots/case-detail.png) | ![Calendar](./screenshots/calendar.png) |
+
+---
+
+## 🤖 AI Development Experience (Code0)
+
+The **Code0 VS Code extension (`frigga.code0`)** was used during development to audit backend logic, verify security boundaries, and review frontend session handling:
+
+1. **Hearing Date Sync Audit (`backend/utils/hearingSync.js`, `backend/tests/hearingSync.test.js`)**
+   - **How Code0 helped:** Audited `computeCaseHearingDates` and `syncCaseHearingDates` against the `Hearing` model and routes, confirming the core recompute rules are sound while flagging three edge-case risks: a potential UTC vs. local midnight off-by-one boundary in `startOfToday()`, inconsistent `new Date()` string/Date parsing in `time()`, and non-deterministic tie-breaking on unsorted `Hearing.find({ case })` queries.
+   - **What I independently verified:** Ran `cd backend && npm test` (all 20 unit tests passed) and verified create/update/adjourn/delete hearing flows in the live app.
+   - **Final outcome:** Core sync logic validated as-is for the current release, with timezone normalization and deterministic query sorting documented as follow-up improvements.
+
+2. **RBAC & Authorization Audit (`backend/utils/access.js`, `backend/middleware/auth.js`)**
+   - **How Code0 helped:** Audited JWT verification (`HS256` pinning, `isActive` checks), `SELF_REGISTER_ROLES`, `caseScope()`, and `PUT /api/users/:id/role`. It flagged three potential issues: dot-notation querying (`'client.email'`) in `caseScope`, a perceived self-promotion risk on `PUT /api/users/:id/role`, and `isArchived: false` hiding archived cases from admins.
+   - **What I independently verified:** Verified against Mongoose/MongoDB behavior and route middleware that two of the flags were false positives—dot notation (`'client.email'`) is valid MongoDB nested-field querying (not a bypass), and `PUT /api/users/:id/role` is already gated by `adminOnly` middleware (returning `403` for non-admins). Confirmed the archived-case filter for admins is intentional default behavior.
+   - **Final outcome:** Retained the existing RBAC implementation without introducing breaking changes, confirming defense-in-depth across `protect`, `authorize`, `adminOnly`, and `caseScope`.
+
+3. **401 Session-Expiry & Error Handling Review (`frontend/src/utils/api.js`, `frontend/src/pages/Login.js`, `frontend/src/context/AuthContext.js`)**
+   - **How Code0 helped:** Reviewed the Axios response interceptor, `AuthContext` boot-time `/auth/me` check, and `Login.js` query-param toast handling. Confirmed the core flow (clearing stale tokens, skipping auth-endpoint 401s, redirecting to `/login?expired=1`, and deduplicating the toast via `toastId`) works reliably, while noting that all 401 responses (such as deactivated accounts) currently share the same expiry redirect and that `window.location.href` performs a full reload instead of SPA routing.
+   - **What I independently verified:** Tested an expired JWT in `localStorage` to confirm redirect to `/login?expired=1`, single toast rendering under React 18 StrictMode, and clean URL replacement (`setSearchParams({}, { replace: true })`).
+   - **Final outcome:** Kept the pragmatic full-reload redirect to guarantee clean state reset on session expiry, with distinct 401 error-code handling noted as a future enhancement.
+
+---
+
+## ⚠️ Known Limitations
+
+- **Unverified client emails:** Client accounts are matched to cases by email without email verification at sign-up. Production use would require email verification tokens or invite-only onboarding.
+- **Manual vs. synced hearing dates:** `nextHearingDate` and `lastHearingDate` can be entered manually on a case, but once hearings are logged, `hearingSync.js` treats the `Hearing` collection as the source of truth and re-derives both dates on every hearing mutation.
+- **No binary file uploads:** Cases store document metadata/references; direct file upload to object storage (e.g., S3) is not yet implemented.
+- **No pagination on per-case hearings:** The case list (`GET /api/cases`) is paginated (`limit ≤ 100`), while a single case's hearing timeline loads all hearings for that case in one request.
 
 ---
 
