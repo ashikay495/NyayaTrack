@@ -1,0 +1,14 @@
+const jwt = require('jsonwebtoken');
+
+const ALGORITHM = 'HS256';
+
+const signToken = (id) =>
+  jwt.sign({ id }, process.env.JWT_SECRET, {
+    algorithm: ALGORITHM,
+    expiresIn: process.env.JWT_EXPIRE || '7d'
+  });
+
+// Pinning the algorithm prevents algorithm-confusion attacks.
+const verifyToken = (token) => jwt.verify(token, process.env.JWT_SECRET, { algorithms: [ALGORITHM] });
+
+module.exports = { signToken, verifyToken };
