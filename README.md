@@ -216,6 +216,36 @@ A date typed on the form is therefore never erased by logging a hearing: a sched
 
 ---
 
+## 🤖 AI Development Experience (Code0)
+
+The **Code0 VS Code extension (`frigga.code0`)** was used during development to audit backend logic, verify security boundaries, and review frontend session handling:
+
+1. **Hearing Date Sync Audit (`backend/utils/hearingSync.js`, `backend/tests/hearingSync.test.js`, `backend/tests/manualNextDate.test.js`)**
+   - **How Code0 helped:** Audited `computeCaseHearingDates` and `syncCaseHearingDates` against the `Hearing` model and routes, confirming the core recompute rules are sound while flagging three edge-case risks: a potential UTC vs. local midnight off-by-one boundary in `startOfToday()`, inconsistent `new Date()` string/Date parsing in `time()`, and non-deterministic tie-breaking on unsorted `Hearing.find({ case })` queries.
+   - **What I independently verified:** Ran `cd backend && npm test` (all unit tests passed) and verified create/update/adjourn/delete hearing flows in the live app.
+   - **Final outcome:** Core sync logic validated and subsequently extended to preserve `manualNextHearingDate` across hearing mutations (covered by `manualNextDate.test.js`), with timezone normalization documented as a follow-up improvement.
+
+2. **RBAC & Authorization Audit (`backend/utils/access.js`, `backend/middleware/auth.js`)**
+   - **How Code0 helped:** Audited JWT verification (`HS256` pinning, `isActive` checks), `SELF_REGISTER_ROLES`, `caseScope()`, and `PUT /api/users/:id/role`. It flagged three potential issues: dot-notation querying (`'client.email'`) in `caseScope`, a perceived self-promotion risk on `PUT /api/users/:id/role`, and `isArchived: false` hiding archived cases from admins.
+   - **What I independently verified:** Verified against Mongoose/MongoDB behavior and route middleware that two of the flags were false positives—dot notation (`'client.email'`) was valid MongoDB nested-field querying, and `PUT /api/users/:id/role` is already gated by `adminOnly` middleware (returning `403` for non-admins). Confirmed the archived-case filter for admins is intentional default behavior.
+   - **Final outcome:** Retained the core `protect`, `authorize`, and `adminOnly` defense-in-depth, and subsequently replaced email-based client matching with invite-linked `clientUser` ObjectId scoping (`CaseInvite.js`, audited in Item 4) to eliminate unverified-email access risks.
+
+3. **401 Session-Expiry & Error Handling Review (`frontend/src/utils/api.js`, `frontend/src/pages/Login.js`, `frontend/src/context/AuthContext.js`)**
+   - **How Code0 helped:** Reviewed the Axios response interceptor, `AuthContext` boot-time `/auth/me` check, and `Login.js` query-param toast handling. Confirmed the core flow (clearing stale tokens, skipping auth-endpoint 401s, redirecting to `/login?expired=1`, and deduplicating the toast via `toastId`) works reliably, while noting that all 401 responses (such as deactivated accounts) currently share the same expiry redirect and that `window.location.href` performs a full reload instead of SPA routing.
+   - **What I independently verified:** Tested an expired JWT in `localStorage` to confirm redirect to `/login?expired=1`, single toast rendering under React 18 StrictMode, and clean URL replacement (`setSearchParams({}, { replace: true })`).
+   - **Final outcome:** Kept the pragmatic full-reload redirect to guarantee clean state reset on session expiry, with distinct 401 error-code handling noted as a future enhancement.
+
+4. **Client Invite Flow & Note Privacy Audit (`backend/routes/invites.js`, `backend/utils/access.js`, `backend/utils/caseView.js`)**
+   - **How Code0 helped:** Ran a focused security review across `invites.js`, `access.js`, and `caseView.js` (tracing `accept`, `caseScope`, `serializeCase`, and `clientUser` references) to check for authorization bypasses, invite-token replay/reuse weaknesses, and client note leakage. Reported no vulnerabilities across the audited files.
+   - **What I independently verified:** Ran `cd backend && npm test` (including `clientAccess.test.js`) to confirm uninvited clients cannot access cases via email, expired or reused invite tokens fail, and notes with `visibleToClient: false` never reach client responses.
+   - **Final outcome:** Validated the invite-based `clientUser` scoping and note visibility filtering as secure with no changes required.
+
+5. **Security Middleware & Case List Sorting Audit (`backend/middleware/security.js`, `backend/utils/caseList.js`, `backend/server.js`)**
+   - **How Code0 helped:** Reviewed rate-limiting rules, Helmet defaults, and null-last pagination sorting. Confirmed Helmet is applied globally and `caseList.js` uses deterministic `createdAt` and `_id` tie-breakers, while flagging four edge cases: registration rate limiting skips successful requests and keys by email (allowing email-rotation abuse), default in-memory counters do not share state across multiple instances, `TRUST_PROXY=true` trusts the full forwarding chain (`X-Forwarded-For` spoofing risk if exposed directly), and the `9999-12-31` sentinel for null-last sorting has a theoretical upper-bound edge case.
+   - **What I independently verified:** Ran `cd backend && npm test` (`securityConfig.test.js`, `auth.test.js`, and `caseList.test.js`) to verify 429 rate-limit enforcement, Helmet headers, and null-last pagination ordering across pages.
+   - **Final outcome:** Retained the current implementation for single-instance deployment, documenting an IP-level registration cap, shared Redis rate-limit store, explicit proxy hop count, and boolean null-sort key as production-hardening follow-ups.
+
+
 ## ⚠️ Known Limitations
 
 - **One client per case:** a case links to a single client account. Accepting a newer invite replaces the link.
