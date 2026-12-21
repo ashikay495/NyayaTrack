@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import './Auth.css';
@@ -12,14 +12,20 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from?.pathname || '/dashboard';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (form.password.length < 8) {
+      toast.error('Password must be at least 8 characters');
+      return;
+    }
     setLoading(true);
     try {
       await register(form);
       toast.success('Account created!');
-      navigate('/dashboard');
+      navigate(from, { replace: true });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Registration failed');
     } finally {
@@ -49,11 +55,14 @@ export default function Register() {
                   value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               </div>
               <div className="form-group">
-                <label>Role *</label>
-                <select className="form-control" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+                <label htmlFor="reg-role">Role *</label>
+                <select id="reg-role" className="form-control" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
                   <option value="lawyer">Lawyer</option>
                   <option value="client">Client</option>
                 </select>
+                {form.role === 'client' && (
+                  <small className="field-hint">Clients see a case only after opening the invite link their lawyer sends them.</small>
+                )}
               </div>
             </div>
             <div className="form-group">
@@ -62,9 +71,11 @@ export default function Register() {
                 value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} />
             </div>
             <div className="form-group">
-              <label>Password *</label>
-              <input type="password" className="form-control" placeholder="Min 6 characters" required minLength={6}
+              <label htmlFor="reg-password">Password *</label>
+              <input id="reg-password" type="password" className="form-control" placeholder="Min 8 characters" required minLength={8} maxLength={72}
+                aria-describedby="reg-password-hint" autoComplete="new-password"
                 value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
+              <small id="reg-password-hint" className="field-hint">At least 8 characters.</small>
             </div>
             <div className="grid-2">
               <div className="form-group">
@@ -88,7 +99,7 @@ export default function Register() {
             </button>
           </form>
           <p className="auth-link">
-            Already have an account? <Link to="/login">Sign in</Link>
+            Already have an account? <Link to="/login" state={location.state}>Sign in</Link>
           </p>
         </div>
       </div>

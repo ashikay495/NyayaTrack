@@ -91,7 +91,7 @@ export default function Cases() {
               <button className="btn btn-primary" onClick={() => navigate('/cases/new')}>+ Add Case</button>
             </>
           ) : (
-            <p>Cases shared with your email will appear here</p>
+            <p>Cases appear here after you open the invite link your lawyer sends you</p>
           )}
         </div>
       ) : (

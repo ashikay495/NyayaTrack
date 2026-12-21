@@ -7,6 +7,7 @@ dotenv.config();
 
 const Case = require('./models/Case');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { securityHeaders } = require('./middleware/security');
 
 // Fail fast with a clear message instead of crashing on the first login.
 const missing = ['MONGO_URI', 'JWT_SECRET'].filter((key) => !process.env[key]);
@@ -25,7 +26,15 @@ if (process.env.JWT_SECRET.length < 32) {
 const app = express();
 app.disable('x-powered-by');
 
+// Behind a reverse proxy / load balancer set TRUST_PROXY (e.g. 1) so req.ip is the real client address;
+// the login rate limiter keys on it. Leave unset when the API is exposed directly.
+if (process.env.TRUST_PROXY) {
+  const value = process.env.TRUST_PROXY;
+  app.set('trust proxy', /^\d+$/.test(value) ? Number(value) : value === 'true' ? true : value);
+}
+
 // Middleware
+app.use(securityHeaders);
 app.use(cors({
   origin: process.env.CLIENT_ORIGIN || 'http://localhost:3010',
   credentials: true
@@ -35,6 +44,7 @@ app.use(express.json({ limit: '100kb' }));
 // Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/cases', require('./routes/cases'));
+app.use('/api/invites', require('./routes/invites'));
 app.use('/api/hearings', require('./routes/hearings'));
 app.use('/api/users', require('./routes/users'));
 

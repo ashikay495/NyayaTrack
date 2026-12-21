@@ -4,6 +4,7 @@ const router = express.Router();
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const validate = require('../middleware/validate');
+const { loginLimiter, registerLimiter } = require('../middleware/security');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { signToken } = require('../utils/token');
@@ -15,7 +16,7 @@ const { registerRules, loginRules, updateProfileRules } = require('../validators
 const DUMMY_HASH = bcrypt.hashSync('timing-equaliser', 12);
 
 // Register
-router.post('/register', validate(registerRules), asyncHandler(async (req, res) => {
+router.post('/register', registerLimiter, validate(registerRules), asyncHandler(async (req, res) => {
   const { role = 'lawyer' } = req.body;
   // Privilege escalation guard: admins are never created through the public endpoint.
   if (!SELF_REGISTER_ROLES.includes(role)) {
@@ -30,7 +31,7 @@ router.post('/register', validate(registerRules), asyncHandler(async (req, res) 
 }));
 
 // Login
-router.post('/login', validate(loginRules), asyncHandler(async (req, res) => {
+router.post('/login', loginLimiter, validate(loginRules), asyncHandler(async (req, res) => {
   const { email, password } = req.body;
   const user = await User.findOne({ email }).select('+password');
 

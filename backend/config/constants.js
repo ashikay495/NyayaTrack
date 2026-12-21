@@ -9,5 +9,9 @@ module.exports = {
   WRITE_ROLES: ['lawyer', 'admin'],
   // Roles a person may pick when signing up. 'admin' is deliberately absent.
   SELF_REGISTER_ROLES: ['lawyer', 'client'],
+  // Client invite links: single use, expire after this many days.
+  INVITE_TTL_DAYS: 7,
+  // Where Case.nextHearingDate came from at the last sync (see utils/hearingSync.js).
+  NEXT_HEARING_SOURCES: ['scheduled', 'hearingNextDate', 'manual'],
   EMAIL_REGEX: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 };

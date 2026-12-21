@@ -16,7 +16,7 @@ const registerRules = [
   body('password')
     .exists().withMessage('Password is required').bail()
     .isString().withMessage('Password must be text').bail()
-    .isLength({ min: 6 }).withMessage('Password must be at least 6 characters').bail()
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters').bail()
     .isLength({ max: 72 }).withMessage('Password cannot exceed 72 characters'),
   body('role')
     .optional()

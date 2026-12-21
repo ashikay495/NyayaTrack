@@ -74,7 +74,10 @@ const noteRules = [
     .isString().withMessage('Note content must be text').bail()
     .trim()
     .notEmpty().withMessage('Note content is required').bail()
-    .isLength({ max: 5000 }).withMessage('Note cannot exceed 5000 characters')
+    .isLength({ max: 5000 }).withMessage('Note cannot exceed 5000 characters'),
+  body('visibleToClient')
+    .optional()
+    .custom((value) => typeof value === 'boolean').withMessage('visibleToClient must be true or false')
 ];
 
 module.exports = {

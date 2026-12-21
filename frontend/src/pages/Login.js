@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 import './Auth.css';
@@ -9,6 +9,8 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from?.pathname || '/dashboard';
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export default function Login() {
     try {
       await login(form.email, form.password);
       toast.success('Welcome back!');
-      navigate('/dashboard');
+      navigate(from, { replace: true });
     } catch (err) {
       toast.error(err.response?.data?.message || 'Login failed');
     } finally {
@@ -76,7 +78,7 @@ export default function Login() {
             </button>
           </form>
           <p className="auth-link">
-            Don't have an account? <Link to="/register">Register here</Link>
+            Don't have an account? <Link to="/register" state={location.state}>Register here</Link>
           </p>
           <div className="demo-hint">
             <strong>Demo:</strong> Register a new account to get started

@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema({
   password: {
     type: String,
     required: [true, 'Password is required'],
-    minlength: [6, 'Password must be at least 6 characters'],
+    minlength: [8, 'Password must be at least 8 characters'],
     // bcrypt ignores everything after 72 bytes
     maxlength: [72, 'Password cannot exceed 72 characters'],
     select: false

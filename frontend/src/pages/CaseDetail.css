@@ -65,3 +65,15 @@
   .detail-grid { grid-template-columns: 1fr; }
   .hearings-timeline::before { display: none; }
 }
+
+/* Client access (invite link) and note visibility */
+.muted-text { color: var(--text-muted); line-height: 1.6; margin: 4px 0 12px; }
+.client-access-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.invite-box { margin-top: 14px; }
+.invite-box label { display: block; margin-bottom: 6px; font-size: 13px; }
+.invite-row { display: flex; gap: 8px; }
+.field-hint { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+.checkbox-label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.note-badge { margin-left: 10px; padding: 2px 8px; border-radius: 999px; font-size: 11px; }
+.note-badge.private { background: #fdecea; color: #b3261e; }
+.note-badge.shared { background: #e6f4ea; color: #1e7a3c; }

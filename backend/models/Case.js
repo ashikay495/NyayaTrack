@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const { caseScope } = require('../utils/access');
-const { CASE_TYPES, CASE_STATUSES, COURT_TYPES, PRIORITIES, EMAIL_REGEX } = require('../config/constants');
+const { CASE_TYPES, CASE_STATUSES, COURT_TYPES, PRIORITIES, EMAIL_REGEX, NEXT_HEARING_SOURCES } = require('../config/constants');
 
 const trimmed = (max, label) => ({ type: String, trim: true, maxlength: [max, `${label} cannot exceed ${max} characters`] });
 
@@ -50,12 +50,24 @@ const caseSchema = new mongoose.Schema({
     type: Date,
     required: [true, 'Filing date is required']
   },
+  // nextHearingDate is DERIVED (hearings -> court-set nextDate -> manualNextHearingDate); see utils/hearingSync.js.
+  // What a person types into the case form is kept separately in manualNextHearingDate so it is never overwritten.
   nextHearingDate: Date,
+  // null = no next hearing. Mongoose enums reject null unless it is listed, so it is listed explicitly.
+  nextHearingSource: { type: String, enum: { values: [...NEXT_HEARING_SOURCES, null], message: 'Invalid next hearing source' } },
+  manualNextHearingDate: Date,
   lastHearingDate: Date,
   assignedLawyer: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true,
+    index: true
+  },
+  // The client's user account, set only when they accept an invite (models/CaseInvite.js).
+  // This link, not the e-mail below, is what gives a client access to the case.
+  clientUser: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
     index: true
   },
   client: {
@@ -84,6 +96,8 @@ const caseSchema = new mongoose.Schema({
   }],
   notes: [{
     content: { ...trimmed(5000, 'Note'), required: [true, 'Note content is required'] },
+    // Notes are private to the legal team unless the author ticks "visible to client".
+    visibleToClient: { type: Boolean, default: false },
     addedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     addedAt: { type: Date, default: Date.now }
   }],
@@ -107,7 +121,7 @@ caseSchema.index({ assignedLawyer: 1, caseNumber: 1 }, { unique: true });
 caseSchema.index({ assignedLawyer: 1, isArchived: 1, nextHearingDate: 1 });
 
 // Every single-case lookup in the API goes through this so a user can only ever load cases
-// their role allows (admin: all, lawyer: assigned to them, client: their email on the case).
+// their role allows (admin: all, lawyer: assigned to them, client: cases linked to their account).
 caseSchema.statics.findVisible = function (caseId, user) {
   return this.findOne({ _id: caseId, ...caseScope(user) });
 };

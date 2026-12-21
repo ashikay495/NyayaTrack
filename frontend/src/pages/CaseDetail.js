@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import api from '../utils/api';
 import { useAuth } from '../context/AuthContext';
+import ClientAccess from '../components/ClientAccess';
 import './CaseDetail.css';
 
 const STATUS_OPTIONS = ['Active','Pending','Disposed','Adjourned','Stayed','Withdrawn','Decided'];
@@ -18,6 +19,7 @@ export default function CaseDetail() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('details');
   const [note, setNote] = useState('');
+  const [noteShared, setNoteShared] = useState(false);
   const [showHearingForm, setShowHearingForm] = useState(false);
   const [editingHearingId, setEditingHearingId] = useState(null);
   const emptyHearingForm = {
@@ -50,9 +52,10 @@ export default function CaseDetail() {
   const addNote = async () => {
     if (!note.trim()) return;
     try {
-      const res = await api.post(`/cases/${id}/notes`, { content: note });
+      const res = await api.post(`/cases/${id}/notes`, { content: note, visibleToClient: noteShared });
       setCaseData(res.data.case);
       setNote('');
+      setNoteShared(false);
       toast.success('Note added');
     } catch { toast.error('Failed to add note'); }
   };
@@ -208,6 +211,11 @@ export default function CaseDetail() {
               </div>
             )}
           </div>
+          {canEdit && (
+            <div style={{ marginTop: 16 }}>
+              <ClientAccess caseId={id} linked={Boolean(c.clientUser)} onCaseChange={setCaseData} />
+            </div>
+          )}
           {c.description && (
             <div className="card" style={{ marginTop: 16 }}>
               <h3 className="section-title-sm">📄 Description</h3>
@@ -315,9 +323,16 @@ export default function CaseDetail() {
         <div className="tab-content">
           {canEdit && <div className="card" style={{ marginBottom: 16 }}>
             <div className="form-group">
-              <label>Add Note</label>
-              <textarea className="form-control" rows={3} placeholder="Type your notes here..."
+              <label htmlFor="note-content">Add Note</label>
+              <textarea id="note-content" className="form-control" rows={3} placeholder="Type your notes here..."
                 value={note} onChange={e => setNote(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label className="checkbox-label" htmlFor="note-shared">
+                <input id="note-shared" type="checkbox" checked={noteShared} onChange={e => setNoteShared(e.target.checked)} />
+                Visible to client
+              </label>
+              <small className="field-hint">Unticked notes are private: only you, other lawyers and admins can read them.</small>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button className="btn btn-primary" onClick={addNote}>+ Add Note</button>
@@ -330,7 +345,14 @@ export default function CaseDetail() {
               {[...c.notes].reverse().map((n, i) => (
                 <div key={i} className="card note-card">
                   <p>{n.content}</p>
-                  <div className="note-meta">{new Date(n.addedAt).toLocaleString('en-IN')}</div>
+                  <div className="note-meta">
+                    {new Date(n.addedAt).toLocaleString('en-IN')}
+                    {canEdit && (
+                      <span className={`note-badge ${n.visibleToClient ? 'shared' : 'private'}`}>
+                        {n.visibleToClient ? '👁 Shared with client' : '🔒 Private'}
+                      </span>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

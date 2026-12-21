@@ -5,7 +5,7 @@ const ALGORITHM = 'HS256';
 const signToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, {
     algorithm: ALGORITHM,
-    expiresIn: process.env.JWT_EXPIRE || '7d'
+    expiresIn: process.env.JWT_EXPIRE || '1d'
   });
 
 // Pinning the algorithm prevents algorithm-confusion attacks.
